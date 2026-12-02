@@ -1,0 +1,17 @@
+[project]
+name = "artixscan"
+version = "0.1.0"
+description = "Linux app and driver for the Microtek ArtixScan 120tf film scanner over FireWire (AI-written)"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["numpy", "Pillow", "PySide6"]
+
+[project.scripts]
+artixscan = "artixscan.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["artixscan"]

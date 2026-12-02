@@ -1,0 +1,63 @@
+#!/bin/sh
+# systemd sleep hook: keep the VIA VT6306 FireWire card (used by the
+# ArtixScan 120tf) working across suspend/hibernate.
+#
+# The card cannot come back from D3hot/D3cold on this machine ("Unable to
+# change power state ... device inaccessible"), after which it reads as
+# 0xffff and the scanner vanishes.  So:
+#   pre:  remove the card from the PCI bus, so the kernel never tries to
+#         resume it;
+#   post: rescan the PCI bus so it is enumerated fresh.  As a fallback (e.g.
+#         if "pre" did not run), a present-but-dead card is removed first.
+#
+# Installed to /usr/lib/systemd/system-sleep/ by install-sleep-hook.sh.
+# Set ARTIXSCAN_DRYRUN=1 to print the actions instead of doing them.
+
+VENDOR=0x1106      # VIA
+DEVICE=0x3044      # VT6306/7/8 IEEE 1394 OHCI
+PCI=${ARTIXSCAN_PCI:-/sys/bus/pci}   # override only for testing
+
+log() { echo "artixscan-firewire: $*"; [ -n "$ARTIXSCAN_DRYRUN" ] || logger -t artixscan-firewire "$*" 2>/dev/null; }
+do_write() {   # do_write VALUE FILE
+    if [ -n "$ARTIXSCAN_DRYRUN" ]; then echo "  would write '$1' to $2"; else echo "$1" > "$2"; fi
+}
+
+find_cards() {
+    for d in "$PCI"/devices/*; do
+        [ "$(cat "$d/vendor" 2>/dev/null)" = "$VENDOR" ] || continue
+        [ "$(cat "$d/device" 2>/dev/null)" = "$DEVICE" ] || continue
+        echo "$d"
+    done
+}
+
+card_dead() {  # config space reads all ones when the device is inaccessible
+    [ "$(od -An -tx2 -N2 "$1/config" 2>/dev/null | tr -d ' ')" = "ffff" ]
+}
+
+case "$1" in
+    pre)
+        for d in $(find_cards); do
+            log "removing $(basename "$d") before $2"
+            do_write 1 "$d/remove"
+        done
+        ;;
+    post)
+        for d in $(find_cards); do
+            if card_dead "$d"; then
+                log "$(basename "$d") is inaccessible after $2, removing it"
+                do_write 1 "$d/remove"
+            fi
+        done
+        log "rescanning PCI bus after $2"
+        do_write 1 "$PCI/rescan"
+        if [ -z "$ARTIXSCAN_DRYRUN" ]; then
+            sleep 2
+            if [ -n "$(find_cards)" ]; then
+                log "FireWire card is back: $(for d in $(find_cards); do basename "$d"; done)"
+            else
+                log "FireWire card did NOT come back; a full power-off may be needed"
+            fi
+        fi
+        ;;
+esac
+exit 0

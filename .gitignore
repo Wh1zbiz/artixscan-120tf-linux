@@ -1,0 +1,10 @@
+# Microtek's copyrighted Windows driver and manual: not redistributed.
+*.exe
+*.pdf
+# Generated locally by install-desktop.sh (contains a local path)
+artixscan.desktop
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/

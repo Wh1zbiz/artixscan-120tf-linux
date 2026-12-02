@@ -1,0 +1,4 @@
+# Give the logged-in user access to Microtek / ArtixScan SCSI scanners
+# (including FireWire/SBP-2 ones such as the ArtixScan 120tf).
+SUBSYSTEM=="scsi_generic", SUBSYSTEMS=="scsi", ATTRS{type}=="6", ATTRS{vendor}=="ARTIX*", MODE="0660", GROUP="scanner", TAG+="uaccess"
+SUBSYSTEM=="scsi_generic", SUBSYSTEMS=="scsi", ATTRS{type}=="6", ATTRS{vendor}=="MICROTEK*", MODE="0660", GROUP="scanner", TAG+="uaccess"
